@@ -1,338 +1,279 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eternal Bouquet ASCII Preview</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #050507;
-      color: #f8fafc;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 16px;
-    }
-    .panel {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      background: #0e0e14;
-      border: 1px solid #242433;
-      border-radius: 10px;
-      padding: 10px 12px;
-      max-width: 960px;
-    }
-    .panel input, .panel select, .panel button {
-      background: #161622;
-      color: #f8fafc;
-      border: 1px solid #2f2f42;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-family: inherit;
-      font-size: 12px;
-    }
-    .panel button {
-      cursor: pointer;
-      background: #2b1424;
-      border-color: #ff5fa2;
-    }
-    .stage {
-      background: #050507;
-      border: 1px solid #1d1d29;
-      border-radius: 12px;
-      padding: 16px 20px;
-      box-shadow: 0 0 40px rgba(255, 95, 162, 0.14);
-      overflow: auto;
-      max-width: 100%;
-    }
-    pre {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.15;
-      letter-spacing: 0.02em;
-      white-space: pre;
-    }
-    .status {
-      color: #a1a1aa;
-      font-size: 11px;
-      text-align: center;
-      min-height: 14px;
-    }
-    .msg {
-      text-align: center;
-      min-height: 44px;
-      max-width: 820px;
-    }
-    .msg .l1 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-    .msg .l2 { font-size: 13px; font-style: italic; opacity: 0.95; }
-  </style>
+<meta charset="utf-8">
+<title>Eternal Rose Bouquet</title>
+<meta name="claude:search" content="Animasi buket mawar pink dari karakter kode ASCII yang menyala di latar hitam. Bunga terbentuk dari partikel, kelopak jatuh pelan, pita perak dengan tag 'for you', lalu dua pesan permintaan maaf muncul seperti diketik. Cahaya berkelip seperti bintang dan beberapa kupu-kupu bercahaya terbang mengelilingi buket. Ketuk layar untuk mengganti warna mawar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #glow{filter:blur(5px) brightness(1.7);mix-blend-mode:screen}
+  #msg{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 5vh);text-align:center;
+       padding:0 6vw;font:clamp(13px,2.6vw,20px)/1.7 ui-monospace,Menlo,Consolas,monospace;
+       color:#ffd0e6;text-shadow:0 0 10px #ff2f92,0 0 24px #ff2f9255;pointer-events:none;min-height:3.4em}
+  #msg div{min-height:1.7em}
+</style>
 </head>
 <body>
-  <div class="panel">
-    <input id="tagInput" type="text" value="for you" placeholder="Tag pita / nama" size="12" />
-    <select id="themeSelect">
-      <option value="pink" selected>Pink</option>
-      <option value="rose">Rose</option>
-      <option value="lavender">Lavender</option>
-      <option value="peach">Peach</option>
-      <option value="crimson">Crimson</option>
-    </select>
-    <input id="line1Input" type="text" value="Sorry I couldn’t get you real flowers this month." size="34" />
-    <input id="line2Input" type="text" value="I’ll always do my best to give you everything. ❤️" size="34" />
-    <button id="replayBtn" type="button">Replay Bloom</button>
-  </div>
+<canvas id="c"></canvas><canvas id="glow"></canvas>
+<div id="msg"><div id="m1"></div><div id="m2"></div></div>
+<script>
+// =====================================================================
+// KONFIGURASI — ubah bagian ini saja
+// =====================================================================
+const TAG_TEXT   = "for you";                       // <- teks di tag pita
+const MESSAGES   = ["Sorry I couldn’t get you real flowers this month.",   // <- pesan 1
+                    "I’ll always do my best to give you everything. ❤️"];   // <- pesan 2
+let   THEME      = "pink";                          // <- warna: pink, red, purple, blue, gold, white
+const NUM_ROSES  = 5;                               // 3 - 5
+const DENSITY    = 1;                               // 0.5 ringan, 1.5 padat
+const CHARS      = "0123456789sorry";               // karakter partikel
+const PETALS     = 22;                              // jumlah kelopak jatuh
+const BUILD      = 9;                               // detik untuk membentuk bunga
+const ASSEMBLE   = 1.6;                             // detik tiap partikel terbang bergabung
+const SWAY = 0.45, PITCH = 0.32;                    // ayunan & sudut pandang buket
+const FALL = 0.9;                                   // kecepatan kelopak (makin kecil makin lambat)
+const TYPE_SPEED = 16;                              // karakter/detik
+const HUES = {pink:330, red:355, purple:280, blue:205, gold:45, white:-1};   // tambah warna: hue 0-360
 
-  <div class="stage">
-    <pre id="canvas">Preparing ASCII bouquet…</pre>
-  </div>
-  <div id="status" class="status" role="status" aria-live="polite">Starting animation…</div>
-  <noscript>JavaScript is disabled. Enable JavaScript to play the bouquet animation.</noscript>
+const HEADS = [[0,6.8,0,3.4],[-4.6,5,1.2,2.8],[4.6,5.3,1,2.8],[-2.4,9,-1.8,2.4],[2.6,9,-1.5,2.4]];
 
-  <div class="msg">
-    <div id="line1Out" class="l1"></div>
-    <div id="line2Out" class="l2"></div>
-  </div>
+// =====================================================================
+// Warna (15 slot: 3 grup x 5 level terang)
+// =====================================================================
+let COL = [];
+function buildPalette(){
+  const h = HUES[THEME], L = [25,38,52,66,82];
+  COL = [];
+  L.forEach(l => COL.push(h < 0 ? `hsl(0,0%,${l*0.95}%)` : `hsl(${h},92%,${l}%)`));
+  [14,22,31,42,58].forEach(l => COL.push(`hsl(145,55%,${l}%)`));
+  [22,40,60,80,96].forEach(l => COL.push(`hsl(210,6%,${l}%)`));
+}
+buildPalette();
 
-  <script>
-    const THEMES = {
-      pink:     { core: "#ff5fa2", glow: "#ff9ec7", spark: "#ffd6e8" },
-      rose:     { core: "#e11d6b", glow: "#fb7185", spark: "#fecdd3" },
-      lavender: { core: "#c084fc", glow: "#e9d5ff", spark: "#faf5ff" },
-      peach:    { core: "#fb7185", glow: "#fdba74", spark: "#ffedd5" },
-      crimson:  { core: "#be123c", glow: "#f43f5e", spark: "#ffe4e6" },
-    };
+// =====================================================================
+// Titik 3D: {x,y,z, ox,oy,oz (offset awal), b (waktu lahir), g (grup), l (level), ph, ch}
+// =====================================================================
+const R = Math.random, rr = (a,b) => a + (b-a)*R(), ri = (a,b) => Math.floor(rr(a,b+1));
+const gauss = () => Math.sqrt(-2*Math.log(1-R()))*Math.cos(6.283*R());
+const lerp3 = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+const coneR = y => 0.9 + 0.5*(y + 9.5);
+const pts = [];
+function add(x,y,z,g,l,b){
+  pts.push({x,y,z, ox:rr(-1,1)*9, oy:rr(-.5,1.2)*9, oz:rr(-1,1)*9, b, g, l, ph:R()*6.283,
+            ch:CHARS[ri(0,CHARS.length-1)]});
+}
 
-    const W = 88, H = 30;
-    const canvasEl = document.getElementById("canvas");
-    const statusEl = document.getElementById("status");
-    const tagInput = document.getElementById("tagInput");
-    const themeSelect = document.getElementById("themeSelect");
-    const line1Input = document.getElementById("line1Input");
-    const line2Input = document.getElementById("line2Input");
-    const line1Out = document.getElementById("line1Out");
-    const line2Out = document.getElementById("line2Out");
-    const replayBtn = document.getElementById("replayBtn");
-
-    function mulberry32(seed) {
-      let a = seed >>> 0;
-      return () => {
-        a |= 0; a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
+function makeRose(hx,hy,hz,size,start,dur){
+  const n = Math.floor(900*DENSITY*(size/3)**2), tz=-hx*.06, tx=hz*.06;
+  const ca=Math.cos(tz), sa=Math.sin(tz), cb=Math.cos(tx), sb=Math.sin(tx);
+  for(let i=0;i<n;i++){
+    const u = R()**.75, phi = i*2.39996 + rr(-.15,.15);
+    const wave = 1 + .16*Math.sin(5*phi+u*8)*u, r = size*u*wave;
+    const ring = u>.15 ? .07*Math.sin(u*17) : 0, bud = u<.3 ? .22*(1-u/.3) : 0;
+    let y = size*(.55*(1-u**1.6) + ring + .28*u**5 + bud), x = r*Math.cos(phi), z = r*Math.sin(phi);
+    [x,y] = [x*ca - y*sa, x*sa + y*ca];
+    [y,z] = [y*cb - z*sb, y*sb + z*cb];
+    let l = 2 + Math.floor(u*1.8 + R()*1.3); if(ring < -.045) l--;
+    add(hx+x, hy+y, hz+z, 0, Math.max(0,Math.min(4,l)), start + u*dur + R()*.4);
+  }
+}
+function makeStem(hx,hy,hz,size){
+  const base=[hx*.92, hy-.25*size, hz*.92], bind=[rr(-.3,.3),-2.6,rr(-.3,.3)], end=[rr(-.7,.7),-9.3,rr(-.7,.7)];
+  const m = Math.floor(110*DENSITY);
+  for(let i=0;i<m;i++){
+    const s=i/(m-1), p = s<.7 ? lerp3(base,bind,s/.7) : lerp3(bind,end,(s-.7)/.3);
+    add(p[0]+gauss()*.08, p[1], p[2]+gauss()*.08, 1, [1,2,2,3][ri(0,3)], (.05+.3*(1-s))*BUILD);
+  }
+  for(const side of [-1,1]){                       // dua daun per batang
+    const c = lerp3(base,bind,rr(.25,.65));
+    for(let i=0;i<30*DENSITY;i++)
+      add(c[0]+side*1.3+gauss()*.8, c[1]+.4+gauss()*.35, c[2]+gauss()*.5, 1, [1,2,3,3][ri(0,3)], BUILD*(.15+.35*R()));
+  }
+}
+function makeGreenery(){                            // bola daun kecil
+  for(let k=0;k<16;k++){
+    const a=rr(0,6.283), rad=rr(4,7), cy=rr(2.5,9), cx=rad*Math.cos(a)*.9, cz=rad*Math.sin(a)*.6;
+    for(let i=0;i<10*DENSITY;i++) add(cx+gauss()*.45, cy+gauss()*.45, cz+gauss()*.45, 1, ri(2,4), BUILD*(.2+.4*R()));
+  }
+}
+function makeWrap(){                                // pembungkus kerucut perak
+  for(let i=0;i<480*DENSITY;i++){
+    const a = ri(0,45)/46*6.283 + gauss()*.03, y = rr(-9.5,-.5), r = coneR(y)+gauss()*.1;
+    add(r*Math.cos(a), y, r*Math.sin(a), 2, ri(0,2), (.02+.3*(y+9.5)/9)*BUILD);
+  }
+}
+let ANCHOR;
+function makeRibbon(){
+  const yb=-3.6, rb=coneR(yb)+.15, rf=coneR(yb)+.35, tb=()=>(.45+.12*R())*BUILD;
+  for(let i=0;i<300*DENSITY;i++){ const a=rr(0,6.283); add(rb*Math.cos(a), yb+rr(-.35,.35), rb*Math.sin(a), 2, ri(3,4), tb()); }
+  for(const sg of [-1,1]){
+    const tl=sg*.28, ct=Math.cos(tl), st=Math.sin(tl);
+    for(let i=0;i<260*DENSITY;i++){                 // loop simpul
+      const a=rr(0,6.283), ex=2.7*Math.cos(a)+gauss()*.15, ey=1.25*Math.sin(a)+gauss()*.15;
+      add(sg*3+ex*ct-ey*st, yb+.8+ex*st+ey*ct, rf+rr(-.2,.2), 2, ri(3,4), tb());
     }
-
-    function buildParticles() {
-      const rng = mulberry32(42);
-      const pts = [];
-      const cx = Math.floor(W / 2);
-      const baseY = Math.floor(H * 0.78);
-      const crownY = Math.floor(H * 0.36);
-      const spreads = [-15, -5, 5, 15];
-
-      spreads.forEach((dx, i) => {
-        const topX = cx + dx;
-        const topY = crownY + (Math.abs(dx) <= 5 ? 0 : 2);
-        const tieX = cx + Math.round(dx * 0.25);
-        const tieY = baseY - 3;
-        const steps = Math.max(8, tieY - topY);
-
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const sx = topX + (tieX - topX) * t + Math.sin(t * Math.PI + i) * 0.6;
-          const sy = topY + (tieY - topY) * t;
-          const ch = Math.abs(tieX - topX) < 4 ? "|" : (tieX < topX ? "/" : "\\");
-          pts.push({ x: sx, y: sy, ch, kind: "stem", delay: 0.15 + t * 0.35, phase: s * 0.4 });
-
-          if (s === Math.floor(steps / 3) || s === Math.floor((2 * steps) / 3)) {
-            const side = (i + s) % 2 === 0 ? -1 : 1;
-            for (let k = 1; k <= 4; k++) {
-              pts.push({
-                x: sx + side * k * 1.15,
-                y: sy - k * 0.35,
-                ch: k === 4 ? "*" : (side < 0 ? "(" : ")"),
-                kind: "leaf",
-                delay: 0.35 + t * 0.4,
-                phase: k * 0.7,
-              });
-            }
-          }
-        }
-
-        const petalChars = ["@", "#", "%", "&", "*"];
-        const glowChars = [".", ":", "+", "·"];
-        for (let deg = 0; deg < 360; deg += 14) {
-          const rad = (deg * Math.PI) / 180;
-          [1.6, 3.2, 4.7, 6.0].forEach((radius, rStep) => {
-            const wave = 0.75 + 0.25 * Math.cos(rad * 5);
-            const px = topX + Math.cos(rad) * radius * 1.55 * wave;
-            const py = topY + Math.sin(rad) * radius * 0.78 * wave;
-            const isGlow = rStep >= 3;
-            pts.push({
-              x: px,
-              y: py,
-              ch: isGlow ? glowChars[Math.floor(rng() * glowChars.length)] : petalChars[(Math.floor(deg / 14) + rStep) % petalChars.length],
-              kind: isGlow ? "glow" : "flower",
-              delay: 0.05 + rStep * 0.16 + rng() * 0.12,
-              phase: rng() * Math.PI * 2,
-            });
-          });
-        }
-      });
-
-      const ribbonY = baseY - 3;
-      for (let rx = -9; rx <= 9; rx++) {
-        pts.push({ x: cx + rx, y: ribbonY, ch: Math.abs(rx) > 1 ? "=" : "X", kind: "ribbon", delay: 0.55, phase: rx * 0.3 });
-      }
-      for (let k = 1; k <= 5; k++) {
-        pts.push({ x: cx - k * 1.2, y: ribbonY + k * 0.85, ch: "\\", kind: "ribbon", delay: 0.65, phase: k });
-        pts.push({ x: cx + k * 1.2, y: ribbonY + k * 0.85, ch: "/", kind: "ribbon", delay: 0.65, phase: k });
-      }
-      return pts;
+    for(let i=0;i<220*DENSITY;i++){                 // ekor pita
+      const s=R(), x=sg*(.3+1.5*s)+rr(-1,1)*(.55+.25*s), y=-3.9-5.7*s;
+      add(x, y, Math.sqrt(Math.max(coneR(y)**2-x*x,.2))+.25, 2, ri(1,4), tb());
     }
+  }
+  for(let i=0;i<50*DENSITY;i++) add(gauss()*.35, yb+gauss()*.3, rf+gauss()*.15, 2, 4, tb());
+  ANCHOR = [1, -4.2, rf];
+}
+const HS = HEADS.slice(0, Math.max(1, Math.min(NUM_ROSES, HEADS.length)));
+makeWrap(); HS.forEach(h => makeStem(h[0],h[1],h[2],h[3])); makeGreenery(); makeRibbon();
+HS.forEach((h,j) => makeRose(h[0],h[1],h[2],h[3], (.35+.11*j)*BUILD, .32*BUILD));
 
-    const particles = buildParticles();
-    const petals = Array.from({ length: 24 }, (_, i) => ({
-      x: Math.random() * (W - 4) + 2,
-      y: Math.random() * (H - 5),
-      speedY: 0.04 + Math.random() * 0.06,
-      swayAmp: 1.2 + Math.random() * 2.0,
-      spinIdx: i % 4,
-      phase: Math.random() * Math.PI * 2,
-    }));
+const petals = Array.from({length:PETALS}, (_,i) => ({
+  a0:rr(0,6.283), R0:rr(6,11.5), sp:FALL*rr(.8,1.2), spin:rr(2,5), ph:R()*6.283, t0:.55*BUILD + i*.8, l:3+(i%2)
+}));
 
-    const SPIN = ["❀", "✿", "·", "*"];
-    let startTime = performance.now();
-    let hasStarted = false;
+// =====================================================================
+// Render
+// =====================================================================
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const gl = document.getElementById('glow'), G = gl.getContext('2d');
+const m1 = document.getElementById('m1'), m2 = document.getElementById('m2');
+let W=0, H=0, dpr=1;
+function resize(){
+  dpr = Math.min(window.devicePixelRatio||1, 2);
+  W = cv.width = Math.round(innerWidth*dpr); H = cv.height = Math.round(innerHeight*dpr);
+  gl.width = Math.round(W/4); gl.height = Math.round(H/4);
+}
+addEventListener('resize', resize); resize();
+const names = Object.keys(HUES);
+function nextTheme(){ THEME = names[(names.indexOf(THEME)+1)%names.length]; buildPalette(); }
+addEventListener('pointerdown', nextTheme);
+addEventListener('keydown', e => { if(e.key==='c' || e.key===' ') nextTheme(); });
 
-    // Show a readable error instead of leaving an empty preview if the script fails.
-    window.addEventListener("error", (event) => {
-      statusEl.textContent = "JavaScript error: " + (event.message || "unknown error");
-      canvasEl.textContent = "ANIMATION ERROR\nCheck the browser Console (F12) for details.";
-    });
+const YTOP = 12.8, cp = Math.cos(PITCH), sp_ = Math.sin(PITCH);
+// kupu-kupu yang mengelilingi buket (jumlah = panjang array; off = geser warna sayap)
+const BUTTERFLIES = 4;
+const flies = Array.from({length:BUTTERFLIES}, (_,i) => ({
+  R:rr(7,10)+i*.6, sp:(i%2?-1:1)*rr(.35,.6), a:R()*6.283, y0:rr(2,8), ya:rr(1.5,3), yf:rr(.4,.8),
+  fl:rr(9,13), ph:R()*6.283, off:[0,35,-35,60][i%4], hist:[]
+}));
+const wcol = (off,l) => HUES[THEME] < 0 ? `hsl(0,0%,${l}%)` : `hsl(${(HUES[THEME]+off+360)%360},95%,${l}%)`;
+const t0 = performance.now();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    replayBtn.addEventListener("click", () => {
-      startTime = performance.now();
-      hasStarted = false;
-    });
+function frame(now){
+  const t = reduce ? Math.max((now-t0)/1000, BUILD) : (now-t0)/1000;
+  const yaw = reduce ? 0 : SWAY*Math.sin(t*.45), c = Math.cos(yaw), s = Math.sin(yaw);
+  const sc = Math.min(H*.72/24, W*.92/20), cx = W/2, top = H*.05;
+  const fs = Math.max(7*dpr, sc*.42);
+  const proj = (x,y,z) => {
+    const xr = x*c+z*s, z0 = -x*s+z*c;
+    return [cx + xr*sc, top + (YTOP - (y*cp - z0*sp_))*sc, y*sp_ + z0*cp];
+  };
+  X.fillStyle = '#000'; X.fillRect(0,0,W,H);
+  X.font = `${fs}px ui-monospace,Menlo,Consolas,monospace`; X.textAlign='center'; X.textBaseline='middle';
 
-    // Always convert the input to a string before escaping HTML.
-    // This prevents a missing/undefined character run from stopping the animation.
-    function esc(value) {
-      const text = String(value ?? "");
-      return text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+  const bk = Array.from({length:15}, () => []), spk = [];
+  for(const p of pts){
+    const age = t - p.b; if(age < 0) continue;
+    const k = age/ASSEMBLE; let {x,y,z,l} = p, star = false;
+    if(k < 1){ const f=(1-k)**3; x+=p.ox*f; y+=p.oy*f; z+=p.oz*f; l = k<.75 ? 4 : l+1; }
+    else {                                            // kelap-kelip: dua gelombang kerlip per partikel
+      const v = Math.sin(t*3.4+p.ph) + .5*Math.sin(t*7.1+p.ph*2.3);
+      if(v>1.1) l+=2; else if(v>.5) l++; else if(v<-.9) l-=2; else if(v<-.4) l--;
+      star = v>1.38 && p.g===0;
     }
+    const q = proj(x,y,z);
+    if(star) spk.push(q[0], q[1]);
+    if(q[2] > 3) l++; else if(q[2] < -3) l--;
+    bk[p.g*5 + Math.max(0,Math.min(4,l))].push(q[0], q[1], p.ch);
+  }
+  for(let i=0;i<15;i++){
+    const a = bk[i]; if(!a.length) continue;
+    X.fillStyle = COL[i];
+    for(let j=0;j<a.length;j+=3) X.fillText(a[j+2], a[j], a[j+1]);
+  }
 
-    function frame(now) {
-      if (!hasStarted) {
-        statusEl.textContent = "Animation running · choose a flower color or press Replay Bloom";
-        hasStarted = true;
-      }
-      const elapsed = (now - startTime) / 1000;
-      const bloomDuration = 3.2;
-      const bloomProgress = Math.min(1, elapsed / bloomDuration);
-      const theme = THEMES[themeSelect.value] || THEMES.pink;
+  // kilau bintang: tanda + putih yang menyala sesaat
+  X.save(); X.globalCompositeOperation = 'lighter'; X.strokeStyle = '#fff'; X.lineWidth = Math.max(1, dpr*.8);
+  for(let i=0;i<spk.length;i+=2){
+    const sx = spk[i], sy = spk[i+1], r = fs*(.8 + .9*((i*7+Math.floor(t*6))%5)/4);
+    X.globalAlpha = .55;
+    X.beginPath(); X.moveTo(sx-r,sy); X.lineTo(sx+r,sy); X.moveTo(sx,sy-r); X.lineTo(sx,sy+r); X.stroke();
+  }
+  X.restore();
 
-      const chars = Array.from({ length: H }, () => Array(W).fill(" "));
-      const colors = Array.from({ length: H }, () => Array(W).fill(null));
+  // kelopak jatuh berputar mengelilingi buket
+  for(const q of petals){
+    if(t < q.t0) continue;
+    const y = YTOP+2 - ((t-q.t0)*q.sp) % 26, ang = q.a0 + t*.35 + .4*Math.sin(t*.9+q.ph);
+    const Rr = q.R0 + 1.2*Math.sin(t*.6+q.ph), [px,py] = proj(Rr*Math.cos(ang), y, Rr*Math.sin(ang));
+    X.save(); X.translate(px,py); X.rotate(t*q.spin*.4+q.ph);
+    X.scale(1, Math.abs(Math.cos(t*q.spin+q.ph))*.8+.2);
+    X.fillStyle = COL[q.l]; X.globalAlpha = .9;
+    X.beginPath(); X.ellipse(0,0,sc*.3,sc*.18,0,0,6.283); X.fill(); X.restore();
+  }
+  X.globalAlpha = 1;
 
-      for (const p of petals) {
-        p.y += p.speedY;
-        if (p.y >= H - 2) { p.y = 0; p.x = Math.random() * (W - 4) + 2; }
-        const px = Math.round(p.x + Math.sin(elapsed * 2.1 + p.phase) * p.swayAmp);
-        const py = Math.floor(p.y);
-        if (py >= 0 && py < H && px >= 0 && px < W) {
-          chars[py][px] = SPIN[Math.floor(elapsed * 5 + p.spinIdx) % SPIN.length];
-          colors[py][px] = theme.glow;
-        }
-      }
-
-      for (const pt of particles) {
-        const localT = elapsed * bloomProgress * 1.35 - pt.delay;
-        if (localT < 0) continue;
-        const px = Math.round(pt.x);
-        const py = Math.round(pt.y);
-        if (py < 0 || py >= H || px < 0 || px >= W) continue;
-        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.4 + pt.phase);
-        let col = "#e2e8f0", ch = pt.ch;
-        if (pt.kind === "flower") {
-          col = pulse > 0.82 ? theme.spark : (localT > 0.35 ? theme.core : theme.glow);
-          if (localT < 0.2) ch = ".";
-        } else if (pt.kind === "glow") {
-          col = pulse > 0.35 ? theme.glow : "#5c2440";
-        } else if (pt.kind === "stem") {
-          col = pulse > 0.4 ? "#34d399" : "#059669";
-        } else if (pt.kind === "leaf") {
-          col = pulse > 0.65 ? "#6ee7b7" : "#10b981";
-        } else if (pt.kind === "ribbon") {
-          col = pulse > 0.5 ? "#f8fafc" : "#94a3b8";
-        }
-        chars[py][px] = ch;
-        colors[py][px] = col;
-      }
-
-      const tag = `[ ${tagInput.value.trim() || "for you"} ]`;
-      const tagY = Math.min(H - 2, Math.floor(H * 0.78) + 2);
-      const tagStart = Math.max(0, Math.floor((W - tag.length) / 2));
-      for (let i = 0; i < tag.length && tagStart + i < W; i++) {
-        chars[tagY][tagStart + i] = tag[i];
-        colors[tagY][tagStart + i] = "#f8fafc";
-      }
-
-      let html = "";
-      for (let y = 0; y < H; y++) {
-        let x = 0;
-        const charRow = chars[y] || [];
-        const colorRow = colors[y] || [];
-
-        while (x < W) {
-          const color = colorRow[x] ?? null;
-          let run = String(charRow[x] ?? " ");
-          x++;
-
-          while (x < W && (colorRow[x] ?? null) === color) {
-            run += String(charRow[x] ?? " ");
-            x++;
-          }
-
-          const safeRun = esc(run);
-          html += color
-            ? `<span style="color:${color}">${safeRun}</span>`
-            : safeRun;
-        }
-        html += "\n";
-      }
-      canvasEl.innerHTML = html;
-
-      const tAfter = Math.max(0, elapsed - bloomDuration * 0.65);
-      const speed = 0.045;
-      const l1 = line1Input.value;
-      const l2 = line2Input.value;
-      const shown1 = l1.slice(0, Math.floor(tAfter / speed));
-      const l2Start = l1.length * speed + 0.7;
-      const shown2 = l2.slice(0, Math.floor(Math.max(0, tAfter - l2Start) / speed));
-
-      line1Out.style.color = theme.glow;
-      line2Out.style.color = theme.spark;
-      line1Out.textContent = shown1;
-      line2Out.textContent = shown2;
-
-      requestAnimationFrame(frame);
+  // kupu-kupu bercahaya mengitari buket
+  const fa = Math.min(1, Math.max(0, (t - BUILD*.8)/2));
+  if(fa > 0) for(const f of flies){
+    const at = tt => { const g = f.a + tt*f.sp, rd = f.R + .8*Math.sin(tt*.5+f.ph);
+      return proj(rd*Math.cos(g), f.y0 + f.ya*Math.sin(tt*f.yf+f.ph), rd*Math.sin(g)); };
+    const p = at(t), p2 = at(t+.05), ds = 1 + p[2]*.04, S = sc*.55*ds*.8;
+    f.hist.push(p[0], p[1]); if(f.hist.length > 28) f.hist.splice(0,2);
+    X.save(); X.globalCompositeOperation = 'lighter';              // jejak cahaya
+    for(let i=0;i<f.hist.length;i+=2){
+      X.globalAlpha = fa*.5*(i/f.hist.length); X.fillStyle = wcol(f.off,75);
+      X.beginPath(); X.arc(f.hist[i], f.hist[i+1], Math.max(1,S*.06), 0, 6.283); X.fill();
     }
+    X.restore();
+    X.save(); X.globalAlpha = fa*(p[2] < 0 ? .6 : 1); X.translate(p[0], p[1]);
+    X.rotate(Math.atan2(p2[1]-p[1], p2[0]-p[0]) + Math.PI/2);
+    X.shadowColor = wcol(f.off,60); X.shadowBlur = 14*dpr;
+    const fw = .2 + .8*Math.abs(Math.sin(t*f.fl+f.ph));           // kepakan sayap
+    for(const side of [-1,1]){
+      X.save(); X.scale(side*fw, 1);
+      X.fillStyle = wcol(f.off,62);
+      X.beginPath(); X.ellipse(S*.55,-S*.3,S*.55,S*.4,-.5,0,6.283); X.fill();
+      X.beginPath(); X.ellipse(S*.4,S*.5,S*.38,S*.28,.5,0,6.283); X.fill();
+      X.fillStyle = wcol(f.off,88);
+      X.beginPath(); X.ellipse(S*.6,-S*.35,S*.2,S*.14,-.5,0,6.283); X.fill();
+      X.restore();
+    }
+    X.shadowBlur = 0; X.fillStyle = '#fff'; X.fillRect(-S*.05, -S*.5, S*.1, S*1.1);
+    X.restore();
+  }
+  X.globalAlpha = 1;
 
-    requestAnimationFrame(frame);
-  </script>
+  // tag pita
+  const ta = Math.min(1, Math.max(0, (t - BUILD*.7)/1.2));
+  if(ta > 0){
+    const [ax,ay] = proj(...ANCHOR), tx = ax + sc*3.6, ty = ay + sc*3.4;
+    X.globalAlpha = ta;
+    X.font = `${Math.max(11*dpr, sc*.62)}px ui-monospace,Menlo,Consolas,monospace`;
+    const tw = X.measureText(TAG_TEXT).width + sc*1.4, th = sc*1.5;
+    X.strokeStyle = COL[13]; X.lineWidth = Math.max(1,dpr); X.beginPath(); X.moveTo(ax,ay); X.lineTo(tx,ty); X.stroke();
+    X.save(); X.translate(tx,ty); X.rotate(-.28 + yaw*.3);
+    X.fillStyle = '#05010a'; X.strokeStyle = COL[14]; X.lineWidth = Math.max(1.5,dpr*1.5);
+    X.beginPath(); X.roundRect(0,-th/2,tw,th,sc*.2); X.fill(); X.stroke();
+    X.beginPath(); X.arc(sc*.35,0,sc*.1,0,6.283); X.stroke();
+    X.fillStyle = COL[14]; X.textAlign='left'; X.fillText(TAG_TEXT, sc*.8, 0);
+    X.restore(); X.globalAlpha = 1;
+  }
+
+  // glow lembut: salinan kecil kanvas, diburamkan lewat CSS
+  G.clearRect(0,0,gl.width,gl.height); G.drawImage(cv,0,0,gl.width,gl.height);
+  gl.style.opacity = (.75 + .25*Math.sin(t*1.7) + .08*Math.sin(t*5.3)).toFixed(3);   // glow berdenyut
+
+  // pesan mengetik bertahap
+  let st = BUILD*.85;
+  [m1,m2].forEach((el,i) => {
+    const n = Math.max(0, Math.min(MESSAGES[i].length, Math.floor((t-st)*TYPE_SPEED)));
+    el.textContent = MESSAGES[i].slice(0, n);
+    st += MESSAGES[i].length/TYPE_SPEED + 1.5;
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
