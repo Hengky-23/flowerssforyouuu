@@ -225,8 +225,14 @@
       hasStarted = false;
     });
 
-    function esc(s) {
-      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    // Always convert the input to a string before escaping HTML.
+    // This prevents a missing/undefined character run from stopping the animation.
+    function esc(value) {
+      const text = String(value ?? "");
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
     }
 
     function frame(now) {
@@ -288,12 +294,23 @@
       let html = "";
       for (let y = 0; y < H; y++) {
         let x = 0;
+        const charRow = chars[y] || [];
+        const colorRow = colors[y] || [];
+
         while (x < W) {
-          const c = colors[y][x];
-          let run = chars[y][x];
+          const color = colorRow[x] ?? null;
+          let run = String(charRow[x] ?? " ");
           x++;
-          while (x < W && colors[y][x] === c) { run += chars[y][x]; x++; }
-          html += c ? `<span style="color:${c}">${esc(run)}</span>` : esc(run);
+
+          while (x < W && (colorRow[x] ?? null) === color) {
+            run += String(charRow[x] ?? " ");
+            x++;
+          }
+
+          const safeRun = esc(run);
+          html += color
+            ? `<span style="color:${color}">${safeRun}</span>`
+            : safeRun;
         }
         html += "\n";
       }
